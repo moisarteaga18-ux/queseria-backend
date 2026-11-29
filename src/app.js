@@ -4,6 +4,7 @@
 require('./config'); // Sale con error si falta JWT_SECRET (antes de aceptar peticiones)
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 const { verificarToken } = require('./middleware/auth');
 
 const app = express();
@@ -12,6 +13,26 @@ app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json({ limit: '100kb' }));
+
+// Panel web (/panel): páginas estáticas de la carpeta panel/. No tienen datos: entran con el mismo usuario y
+// contraseña y usan esta misma API (mismas reglas y cálculos). Cabeceras: la página no carga nada de otros sitios
+// (CSP), ninguna otra página la puede mostrar dentro de la suya (frame-ancestors / X-Frame-Options) y no se guarda
+// en la caché del navegador para que siempre se vea la versión nueva.
+const CSP_PANEL = [
+  "default-src 'self'", "script-src 'self'", "style-src 'self'", "img-src 'self' data: blob:", "font-src 'self'",
+  "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"
+].join('; ');
+app.use('/panel', (req, res, next) => {
+  res.set({
+    'Content-Security-Policy': CSP_PANEL,
+    'X-Frame-Options': 'DENY',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Cache-Control': 'no-cache',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
+  });
+  next();
+}, express.static(path.join(__dirname, '..', 'panel'), { index: 'index.html', redirect: true, dotfiles: 'deny' }));
 
 // Ruta pública de bienvenida
 app.get('/', (req, res) => {

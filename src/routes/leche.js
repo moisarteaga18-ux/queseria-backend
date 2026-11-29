@@ -1,8 +1,8 @@
 const router = require('express').Router();
 const { Types } = require('mongoose');
-const { Leche, Ganadero, Produccion } = require('../models');
+const { Leche, Ganadero, Produccion, PrecioLeche } = require('../models');
 const { errorHttp, responderError } = require('../utils/inventario');
-const { DIA_MS, iso } = require('../utils/semana');
+const { DIA_MS, iso, semanaDeFecha } = require('../utils/semana');
 const { textoOpcional } = require('../utils/texto');
 const { positivo } = require('../utils/validar');
 const { idLocalDe, yaGuardado, esRepetido } = require('../utils/idLocal');
@@ -22,6 +22,24 @@ async function conNombre(usuarioId, registros) {
   const ganaderos = await Ganadero.find({ usuarioId, _id: { $in: ids } }).select('nombre').lean();
   const nombreDe = Object.fromEntries(ganaderos.map(g => [String(g._id), g.nombre]));
   return registros.map(r => ({ ...(r.toObject ? r.toObject() : r), nombreGanadero: nombreDe[String(r.ganaderoId)] ?? null }));
+}
+
+const redondear = (n) => Math.round(n * 100) / 100;
+
+/**
+ * Agrega `precioLitro` (el de la semana del registro, de precioleches) y `valor` = litros × precio, la misma
+ * cuenta de la liquidación. Sin precio esa semana: null. Así la app y el panel web muestran el mismo valor.
+ */
+async function conValor(usuarioId, registros) {
+  const semanas = new Map(registros.map(r => { const s = semanaDeFecha(new Date(r.fecha)); return [`${s.anio}-${s.semana}`, s]; }));
+  if (!semanas.size) return registros;
+  const precios = await PrecioLeche.find({ usuarioId, $or: [...semanas.values()] }).select('semana anio precioLitro').lean();
+  const precioDe = Object.fromEntries(precios.map(p => [`${p.anio}-${p.semana}`, p.precioLitro]));
+  return registros.map(r => {
+    const s = semanaDeFecha(new Date(r.fecha));
+    const precioLitro = precioDe[`${s.anio}-${s.semana}`] ?? null;
+    return { ...r, precioLitro, valor: precioLitro != null ? redondear(r.litros * precioLitro) : null };
+  });
 }
 
 async function ganaderoDe(usuarioId, ganaderoId) {
@@ -46,7 +64,7 @@ router.get('/', async (req, res) => {
     }
     if (ganaderoId) filter.ganaderoId = ganaderoId;
     const registros = await Leche.find(filter).sort({ fecha: -1, createdAt: -1 }).limit(Number(limit)).lean();
-    res.json({ ok: true, data: await conNombre(req.usuarioId, registros) });
+    res.json({ ok: true, data: await conValor(req.usuarioId, await conNombre(req.usuarioId, registros)) });
   } catch (e) {
     responderError(res, e);
   }

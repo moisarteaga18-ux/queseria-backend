@@ -23,7 +23,8 @@ async function iniciar() {
   const app = require('../src/app');
   const servidor = app.listen(0, '127.0.0.1');
   await once(servidor, 'listening');
-  const base = `http://127.0.0.1:${servidor.address().port}/api`;
+  const raiz = `http://127.0.0.1:${servidor.address().port}`;
+  const base = `${raiz}/api`;
 
   /** Llama a la API y devuelve { status, body }. [token]: JWT (null = sin cabecera Authorization). */
   async function api(metodo, ruta, cuerpo, token) {
@@ -49,7 +50,7 @@ async function iniciar() {
     await mongo.stop();
   }
 
-  return { api, crearUsuario, cerrar, mongoose };
+  return { api, crearUsuario, cerrar, mongoose, raiz };
 }
 
 /** "yyyy-MM-dd" del día [dias] después de [fecha] (UTC). */

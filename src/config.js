@@ -12,5 +12,7 @@ module.exports = {
   JWT_SECRET,
   // Algoritmo fijo: jwt.verify no acepta tokens firmados con otro (p. ej. "none")
   JWT_ALGORITMO: 'HS256',
-  JWT_DURACION: '180d'
+  JWT_DURACION: '180d',
+  // Panel web (/panel): sesión corta que se renueva mientras se usa (POST /api/auth/renovar)
+  JWT_DURACION_PANEL: '30m'
 };

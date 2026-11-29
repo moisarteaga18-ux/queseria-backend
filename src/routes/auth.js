@@ -2,7 +2,7 @@ const router = require('express').Router();
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const Usuario = require('../models/Usuario');
-const { JWT_SECRET, JWT_ALGORITMO, JWT_DURACION } = require('../config');
+const { JWT_SECRET, JWT_ALGORITMO, JWT_DURACION, JWT_DURACION_PANEL } = require('../config');
 const { verificarToken } = require('../middleware/auth');
 const limite = require('../utils/limite');
 const { configurado: correoConfigurado, enviarCorreo } = require('../utils/correo');
@@ -17,17 +17,21 @@ const MAX_FALLOS_IP = 30;      // por IP, cada 15 minutos
  */
 const ipDe = (req) => req.headers['cf-connecting-ip'] || req.headers['true-client-ip'] || req.ip;
 
-function crearToken(usuario) {
+/**
+ * [panel] = sesión del panel web: dura 30 minutos (la página la renueva mientras se usa y se cierra sola
+ * tras 20 minutos sin usarla). La app del teléfono sigue con sesiones largas.
+ */
+function crearToken(usuario, panel = false) {
   return jwt.sign(
-    { id: usuario._id, username: usuario.username },
+    panel ? { id: usuario._id, username: usuario.username, panel: true } : { id: usuario._id, username: usuario.username },
     JWT_SECRET,
-    { algorithm: JWT_ALGORITMO, expiresIn: JWT_DURACION }
+    { algorithm: JWT_ALGORITMO, expiresIn: panel ? JWT_DURACION_PANEL : JWT_DURACION }
   );
 }
 
-function respuestaSesion(usuario) {
+function respuestaSesion(usuario, panel = false) {
   return {
-    token: crearToken(usuario),
+    token: crearToken(usuario, panel),
     usuario: { id: usuario._id, username: usuario.username, nombreNegocio: usuario.nombreNegocio }
   };
 }
@@ -91,11 +95,19 @@ router.post('/login', async (req, res) => {
     }
 
     limite.limpiar(claveUsuario);
-    res.json({ ok: true, data: respuestaSesion(usuario) });
+    res.json({ ok: true, data: respuestaSesion(usuario, req.body.panel === true) });
   } catch (e) {
     console.error('Error en login:', e);
     res.status(500).json({ ok: false, error: 'No se pudo iniciar sesión' });
   }
+});
+
+// POST /api/auth/renovar — solo sesiones del panel web: entrega otra de 30 minutos (la página la pide
+// mientras se usa). Una sesión vencida, de otro usuario o de antes de cambiar la contraseña no se renueva.
+router.post('/renovar', verificarToken, async (req, res) => {
+  if (!req.panel) return res.status(400).json({ ok: false, error: 'Solo las sesiones del panel se renuevan' });
+  const usuario = await Usuario.findById(req.usuarioId).select('username nombreNegocio');
+  res.json({ ok: true, data: respuestaSesion(usuario, true) });
 });
 
 const CAMPOS_PRIVADOS = '-password -passwordCambiadoEn -recuperacionCodigo -recuperacionVence -recuperacionIntentos';

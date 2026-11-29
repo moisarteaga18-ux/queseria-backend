@@ -33,6 +33,7 @@ async function verificarToken(req, res, next) {
 
     req.usuarioId = decoded.id;
     req.username = decoded.username;
+    req.panel = decoded.panel === true;
     next();
   } catch (e) {
     res.status(401).json({ ok: false, error: 'Token inválido o expirado' });

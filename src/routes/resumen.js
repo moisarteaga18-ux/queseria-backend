@@ -46,6 +46,28 @@ async function costoLitroDeSemana(usuarioId, fecha) {
 }
 
 // GET /api/resumen/hoy?fecha=yyyy-MM-dd  (la app manda su fecha local; sin ella se usa la del servidor)
+/**
+ * GET /api/resumen/semana?semana=&anio=  (o ?fecha=yyyy-MM-dd; sin nada = la de hoy) — datos de una semana
+ * viernes–jueves: fechas, texto y las semanas vecinas. El panel web la usa para moverse entre semanas con la
+ * misma regla del servidor (no calcula las semanas por su cuenta). ?hoy=yyyy-MM-dd = el día del usuario.
+ */
+router.get('/semana', (req, res) => {
+  const { semana, anio } = semanaDeQuery(req.query);
+  const { inicio, fin } = rangoSemana(semana, anio);
+  const dia = (f) => f.toISOString().slice(0, 10);
+  const hoy = semanaDeFecha(req.query.hoy && !isNaN(new Date(req.query.hoy)) ? new Date(req.query.hoy) : new Date());
+  const siguiente = semanaDeFecha(new Date(fin.getTime() + 1));
+  res.json({
+    ok: true,
+    data: {
+      semana, anio, inicio: dia(inicio), fin: dia(fin), texto: textoRango(inicio, fin),
+      esActual: hoy.semana === semana && hoy.anio === anio,
+      anterior: semanaPrevia(semana, anio),
+      siguiente
+    }
+  });
+});
+
 router.get('/hoy', async (req, res) => {
   try {
     const usuarioId = req.usuarioId;
