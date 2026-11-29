@@ -231,3 +231,23 @@ select.entrada { appearance: auto; }
 .zona-peligro { margin-top: 18px; padding-top: 14px; border-top: 1px dashed rgba(255, 82, 99, .4); display: flex; justify-content: flex-end; }
 .texto-grande { font-size: 18px; font-weight: 700 !important; }
 h3.subtitulo { font-size: 15px; margin: 16px 0 6px; }
+
+
+td.fuerte { font-weight: 700; }
+.grafico { background: var(--superficie); border: 1px solid var(--borde); border-radius: var(--radio); padding: 12px; margin-bottom: 24px; }
+.grafico svg { width: 100%; height: auto; display: block; }
+.g-rejilla { stroke: var(--borde); stroke-width: 1; }
+.g-cero { stroke: var(--texto-2); stroke-width: 1; }
+.g-eje { fill: var(--texto-2); font-size: 11px; font-family: Poppins, sans-serif; }
+.g-ventas { fill: var(--neon); }
+.g-leche { fill: var(--oro); }
+.g-elegida { fill: var(--neon-tenue); }
+.g-ganancia { fill: none; stroke: var(--azul); stroke-width: 2.5; }
+.g-punto { fill: var(--azul); }
+.g-punto-rojo { fill: var(--rojo); }
+.leyenda { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--texto-2); margin-top: 6px; }
+.leyenda span::before { content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.l-ventas::before { background: var(--neon); }
+.l-leche::before { background: var(--oro); }
+.l-ganancia::before { background: var(--azul); height: 3px !important; vertical-align: 3px !important; }
+.tarjeta.negativa .tarjeta-valor { color: var(--rojo); }

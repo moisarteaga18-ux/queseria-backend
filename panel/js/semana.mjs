@@ -25,7 +25,15 @@ export async function semanaInicial() {
 export const semanaActual = () => actual;
 
 /** Dibuja ◀ Semana 48 · 20 – 26 nov 2026 ▶ [Esta semana]; [alCambiar](semana) al moverse. */
+let irA = null;
+
+/** Elegir otra semana desde una sección (p. ej. tocar una fila en Reportes): mueve el selector y recarga. */
+export const irASemana = (destino) => irA?.(destino);
+
 export function selectorSemana(contenedor, alCambiar) {
+  irA = async (destino) => {
+    try { await cargarSemana(destino); pintar(); alCambiar(actual); } catch { /* el aviso lo da la API */ }
+  };
   const pintar = () => {
     const s = actual;
     const ir = async (destino) => {

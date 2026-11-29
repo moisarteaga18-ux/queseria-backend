@@ -13,9 +13,9 @@ import precios from './secciones/precios.mjs';
 import descuentos from './secciones/descuentos.mjs';
 import liquidaciones from './secciones/liquidaciones.mjs';
 import merma from './secciones/merma.mjs';
+import reportes from './secciones/reportes.mjs';
 
 // Orden del menú (igual que la app). Las que todavía no están en el panel dicen cuándo llegan.
-const pronto = (id, titulo) => ({ id, titulo, usaSemana: false, pendiente: true });
 const SECCIONES = [
   leche,
   produccion,
@@ -25,7 +25,7 @@ const SECCIONES = [
   descuentos,
   liquidaciones,
   merma,
-  pronto('reportes', 'Reportes'),
+  reportes,
   papelera
 ];
 
