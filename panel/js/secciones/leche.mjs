@@ -6,7 +6,8 @@ import { el, vaciar } from '../dom.mjs';
 import { api } from '../api.mjs';
 import * as F from '../formato.mjs';
 import { crearTabla } from '../tabla.mjs';
-import { formulario, revisarCambios, confirmarBorrado, conConfirmacion, avisoDeshacer, aviso } from '../dialogos.mjs';
+import { formulario, revisarCambios, conConfirmacion, aviso } from '../dialogos.mjs';
+import { tarjeta, borrarConDeshacer } from '../comun.mjs';
 
 export default {
   id: 'leche',
@@ -122,28 +123,22 @@ export default {
       });
     }
 
-    async function borrar(r) {
-      const si = await confirmarBorrado('Borrar registro de leche', [
-        { campo: 'Fecha', valor: F.fechaLegible(r.fecha) },
-        { campo: 'Ganadero', valor: r.nombreGanadero || 'Sin ganadero' },
-        { campo: 'Litros', valor: F.litros(r.litros) },
-        { campo: 'Valor', valor: r.valor != null ? F.moneda(r.valor) : '—' }
-      ]);
-      if (!si) return false;
-      const res = await conConfirmacion((confirmar) => api('DELETE', `/leche/${r._id}${confirmar ? '?confirmar=true' : ''}`), 'Semana ya pagada');
-      if (!res) return false;
-      avisoDeshacer('Registro de leche borrado', res.papeleraId, cargar);
-      await cargar();
-      return true;
+    function borrar(r) {
+      return borrarConDeshacer({
+        titulo: 'Borrar registro de leche',
+        datos: [
+          { campo: 'Fecha', valor: F.fechaLegible(r.fecha) },
+          { campo: 'Ganadero', valor: r.nombreGanadero || 'Sin ganadero' },
+          { campo: 'Litros', valor: F.litros(r.litros) },
+          { campo: 'Valor', valor: r.valor != null ? F.moneda(r.valor) : '—' }
+        ],
+        ruta: `/leche/${r._id}`,
+        mensaje: 'Registro de leche borrado',
+        alTerminar: cargar
+      });
     }
 
     await cargar();
   }
 };
 
-export function tarjeta(titulo, valor, detalle, clase = '') {
-  return el('div', { class: `tarjeta ${clase}` },
-    el('span', { class: 'tarjeta-titulo' }, titulo),
-    el('strong', { class: 'tarjeta-valor' }, valor),
-    detalle ? el('span', { class: 'tarjeta-detalle' }, detalle) : null);
-}

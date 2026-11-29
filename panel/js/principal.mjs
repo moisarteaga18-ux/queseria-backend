@@ -6,15 +6,19 @@ import { semanaInicial, semanaActual, selectorSemana } from './semana.mjs';
 import { aviso } from './dialogos.mjs';
 import leche from './secciones/leche.mjs';
 import papelera from './secciones/papelera.mjs';
+import produccion from './secciones/produccion.mjs';
+import ventas from './secciones/ventas.mjs';
+import porCobrar from './secciones/porCobrar.mjs';
+import precios from './secciones/precios.mjs';
 
 // Orden del menú (igual que la app). Las que todavía no están en el panel dicen cuándo llegan.
 const pronto = (id, titulo) => ({ id, titulo, usaSemana: false, pendiente: true });
 const SECCIONES = [
   leche,
-  pronto('produccion', 'Producción'),
-  pronto('ventas', 'Ventas'),
-  pronto('por-cobrar', 'Cuentas por cobrar'),
-  pronto('precios', 'Precios'),
+  produccion,
+  ventas,
+  porCobrar,
+  precios,
   pronto('descuentos', 'Adelantos y descuentos'),
   pronto('liquidaciones', 'Liquidaciones'),
   pronto('merma', 'Merma'),

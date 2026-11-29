@@ -43,6 +43,18 @@ router.get('/', async (req, res) => {
   }
 });
 
+// GET /api/abonos/venta/:ventaId — la venta fiada con su estado (total, abonado, falta, pagada) y sus abonos.
+// Lo usa el panel web para no calcular el saldo por su cuenta.
+router.get('/venta/:ventaId', async (req, res) => {
+  try {
+    const { venta, abonado, saldo, pagada } = await ventaFiada(req.usuarioId, req.params.ventaId);
+    const abonos = await Abono.find({ usuarioId: req.usuarioId, ventaId: venta._id }).sort({ fecha: 1, createdAt: 1 });
+    res.json({ ok: true, data: { venta: { _id: venta._id, fecha: venta.fecha, cliente: venta.cliente, total: Number(venta.totalVenta), abonado, saldo, pagada }, abonos } });
+  } catch (e) {
+    responderError(res, e);
+  }
+});
+
 // POST /api/abonos { ventaId, fecha, valor, nota } — el valor no puede pasar de lo que falta
 router.post('/', async (req, res) => {
   try {

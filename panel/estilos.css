@@ -215,3 +215,15 @@ select.entrada { appearance: auto; }
 .aviso-flotante.con-boton { display: flex; align-items: center; gap: 12px; }
 .aviso-flotante.con-boton span { flex: 1; }
 .boton-deshacer { background: none; border: 0; color: var(--oro); font-weight: 700; cursor: pointer; text-transform: uppercase; letter-spacing: .5px; }
+
+/* ---------- Piezas de las secciones ---------- */
+.subtitulo { font-size: 17px; margin: 22px 0 8px; }
+.segmento { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 12px; background: var(--superficie); border: 1px solid var(--borde); flex-wrap: wrap; }
+.opcion-segmento { border: 0; background: none; color: var(--texto-2); padding: 7px 14px; border-radius: 9px; cursor: pointer; font-weight: 600; }
+.opcion-segmento.activa { background: var(--neon-tenue); color: var(--neon); }
+.total-formulario { font-size: 18px; font-weight: 700; margin: 4px 0 10px; }
+.texto-positivo { color: #43E870 !important; }
+.texto-ambar { color: var(--oro) !important; }
+.tabla tr.marca-elegida td { background: #183d25 !important; }
+.tabla tr.marca-elegida td:first-child { box-shadow: inset 3px 0 0 var(--oro); }
+.tabla-corta .tabla-caja { max-height: 320px; }

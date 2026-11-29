@@ -15,7 +15,11 @@ function leerFiada(b) {
   return b.fiada;
 }
 
-const { aKg } = require('../utils/unidades');
+const { aKg, precioPorLibra } = require('../utils/unidades');
+const { Types } = require('mongoose');
+const { Producto } = require('../models');
+const { semanaDeFecha } = require('../utils/semana');
+const { precioQuesoDe } = require('../utils/precios');
 
 router.get('/', async (req, res) => {
   try {
@@ -28,8 +32,8 @@ router.get('/', async (req, res) => {
     }
     if (clienteId) filter.clienteId = clienteId;
     const ventas = await Venta.find(filter).sort({ fecha: -1, createdAt: -1 }).limit(Number(limit));
-    // Cada venta con su estado de cobro: abonado, saldo (lo que falta) y pagada
-    res.json({ ok: true, data: await conEstado(req.usuarioId, ventas) });
+    // Cada venta con su estado de cobro: abonado, saldo (lo que falta) y pagada; y sus kg (libras ÷ 2)
+    res.json({ ok: true, data: (await conEstado(req.usuarioId, ventas)).map(v => ({ ...v, kg: Math.round(aKg(v.cantidad, v.unidad) * 1000) / 1000 })) });
   } catch (e) {
     responderError(res, e);
   }
@@ -41,6 +45,32 @@ router.get('/por-cobrar', async (req, res) => {
   try {
     const hoy = req.query.fecha ? new Date(req.query.fecha) : new Date();
     res.json({ ok: true, data: await cuentasPorCobrar(req.usuarioId, Number.isNaN(hoy.getTime()) ? new Date() : hoy) });
+  } catch (e) {
+    responderError(res, e);
+  }
+});
+
+// GET /api/ventas/precio-sugerido?fecha=yyyy-MM-dd&tipoVenta=mayorista|libras&unidad=kg|libras&productoId=
+// El precio que la app pone sola en una venta: el minorista o el mayorista de la semana de la venta, en la unidad
+// elegida (por libra = por kg ÷ 2, redondeado); sin precio de la semana, el del producto (solo minorista).
+// Responde { precio (o null), origen: 'semana'|'producto'|null, semana }. Lo usa el panel web.
+router.get('/precio-sugerido', async (req, res) => {
+  try {
+    const { fecha, tipoVenta, unidad, productoId } = req.query;
+    const dia = fecha ? new Date(fecha) : new Date();
+    if (Number.isNaN(dia.getTime())) throw errorHttp(400, 'Fecha inválida');
+    const { semana, anio } = semanaDeFecha(dia);
+    const mayorista = tipoVenta === 'mayorista';
+    const queso = await precioQuesoDe(req.usuarioId, semana, anio);
+    const deLaSemana = mayorista ? queso?.precioMayoristaPorKg : queso?.precioPorKg;
+    let delProducto = null;
+    if (!mayorista && productoId && Types.ObjectId.isValid(productoId)) {
+      const p = await Producto.findOne({ _id: productoId, usuarioId: req.usuarioId }).select('precioPorKg').lean();
+      if (p?.precioPorKg > 0) delProducto = p.precioPorKg;
+    }
+    const porKg = deLaSemana ?? delProducto;
+    const precio = porKg == null ? null : (unidad === 'libras' ? precioPorLibra(porKg) : Math.round(porKg));
+    res.json({ ok: true, data: { precio, origen: deLaSemana != null ? 'semana' : (delProducto != null ? 'producto' : null), semana, anio } });
   } catch (e) {
     responderError(res, e);
   }

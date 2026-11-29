@@ -5,13 +5,50 @@ const { borrarConPapelera } = require('../utils/papelera');
 const { textoOpcional } = require('../utils/texto');
 const { positivo } = require('../utils/validar');
 const { idLocalDe, yaGuardado, esRepetido } = require('../utils/idLocal');
+const { LIBRAS_POR_KG, librasPorLata } = require('../utils/unidades');
+const { DIA_MS } = require('../utils/semana');
 
+/** Filtro por fechas ?desde=&hasta= (yyyy-MM-dd, hasta incluido). Fecha inválida → 400. */
+function filtroFechas(usuarioId, { desde, hasta }) {
+  const filtro = { usuarioId };
+  const dia = (t) => {
+    const d = new Date(t);
+    if (Number.isNaN(d.getTime())) throw errorHttp(400, 'Fecha inválida');
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  };
+  if (desde || hasta) {
+    filtro.fecha = {};
+    if (desde) filtro.fecha.$gte = dia(desde);
+    if (hasta) filtro.fecha.$lt = new Date(dia(hasta).getTime() + DIA_MS);
+  }
+  return filtro;
+}
+
+const r2 = (n) => Math.round(n * 100) / 100;
+
+// GET /api/produccion?limit=30&desde=&hasta= — cada registro trae también `libras` (kg × 2)
 router.get('/', async (req, res) => {
   try {
     const { limit = 30 } = req.query;
-    const registros = await Produccion.find({ usuarioId: req.usuarioId })
+    const registros = await Produccion.find(filtroFechas(req.usuarioId, req.query))
       .sort({ fecha: -1, createdAt: -1 }).limit(Number(limit));
-    res.json({ ok: true, data: registros });
+    res.json({ ok: true, data: registros.map(r => ({ ...r.toJSON(), libras: r2(r.kgProducidos * LIBRAS_POR_KG) })) });
+  } catch (e) {
+    responderError(res, e);
+  }
+});
+
+// GET /api/produccion/resumen?desde=&hasta= — totales del periodo: litros, kg, libras y libras por lata
+// (el rendimiento del total, no el promedio de los días). Lo usa el panel web.
+router.get('/resumen', async (req, res) => {
+  try {
+    const registros = await Produccion.find(filtroFechas(req.usuarioId, req.query)).select('litrosUsados kgProducidos').lean();
+    const litrosUsados = r2(registros.reduce((s, r) => s + r.litrosUsados, 0));
+    const kgProducidos = r2(registros.reduce((s, r) => s + r.kgProducidos, 0));
+    res.json({
+      ok: true,
+      data: { registros: registros.length, litrosUsados, kgProducidos, libras: r2(kgProducidos * LIBRAS_POR_KG), rendimiento: librasPorLata(kgProducidos, litrosUsados) }
+    });
   } catch (e) {
     responderError(res, e);
   }

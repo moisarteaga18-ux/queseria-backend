@@ -264,3 +264,74 @@ describe('Panel web: funciones de la página', () => {
     assert.equal(S2.estadoInactividad(0, 5 * 60 * min), 'cerrar'); // PC suspendido horas
   });
 });
+
+describe('Panel web (Parte 28): producción, ventas, abonos y precio sugerido', () => {
+  let entorno, token, otro, productoId, clienteId;
+  const llamar = (m, r, c, t = token) => entorno.api(m, r, c, t);
+  const MARTES = diaIso(VIERNES, 4);
+
+  before(async () => {
+    entorno = await iniciar();
+    token = await entorno.crearUsuario('prueba_panel_ventas');
+    otro = await entorno.crearUsuario('prueba_panel_ventas_2');
+    productoId = (await llamar('POST', '/productos', { nombre: 'Queso Panel', stockInicialKg: 100, precioPorKg: 17000 })).body.data._id;
+    clienteId = (await llamar('POST', '/clientes', { nombre: 'Cliente Panel' })).body.data._id;
+  });
+  after(async () => { await entorno.cerrar(); });
+
+  test('GET /produccion filtra por fechas y trae libras; /produccion/resumen da los totales y lb por lata', async () => {
+    await llamar('POST', '/produccion', { fecha: LUNES, litrosUsados: 400, kgProducidos: 44 });
+    await llamar('POST', '/produccion', { fecha: MARTES, litrosUsados: 200, kgProducidos: 21.5 });
+    await llamar('POST', '/produccion', { fecha: diaIso(VIERNES, 7), litrosUsados: 100, kgProducidos: 10 }); // otra semana
+    const lista = (await llamar('GET', `/produccion?limit=100&desde=${diaIso(VIERNES)}&hasta=${JUEVES}`)).body.data;
+    assert.equal(lista.length, 2);
+    assert.equal(lista.find(p => p.kgProducidos === 44).libras, 88);
+    assert.equal(lista.find(p => p.kgProducidos === 44).rendimiento, 4.4); // 88 lb ÷ 20 latas
+    const r = (await llamar('GET', `/produccion/resumen?desde=${diaIso(VIERNES)}&hasta=${JUEVES}`)).body.data;
+    assert.deepEqual(r, { registros: 2, litrosUsados: 600, kgProducidos: 65.5, libras: 131, rendimiento: 4.37 }); // 131 ÷ 30
+    // Sin fechas: como antes (la app no cambia)
+    assert.equal((await llamar('GET', '/produccion')).body.data.length, 3);
+    assert.equal((await llamar('GET', '/produccion?desde=no-es-fecha')).status, 400);
+    assert.equal((await llamar('GET', `/produccion/resumen?desde=${diaIso(VIERNES)}&hasta=${JUEVES}`, undefined, otro)).body.data.registros, 0);
+  });
+
+  test('precio sugerido: el de la semana según tipo y unidad; sin precio de la semana, el del producto (solo minorista)', async () => {
+    const q = (tipo, unidad, extra = '') => llamar('GET', `/ventas/precio-sugerido?fecha=${LUNES}&tipoVenta=${tipo}&unidad=${unidad}${extra}`);
+    let r = (await q('libras', 'libras', `&productoId=${productoId}`)).body.data;
+    assert.deepEqual([r.precio, r.origen], [8500, 'producto']);                // 17.000 ÷ 2
+    assert.deepEqual([(await q('mayorista', 'kg', `&productoId=${productoId}`)).body.data.precio, (await q('mayorista', 'kg')).body.data.origen], [null, null]);
+    await llamar('PUT', '/precios/semana', { semana: S.semana, anio: S.anio, precioPorKg: 18001, precioMayoristaPorKg: 16000 });
+    r = (await q('libras', 'libras')).body.data;
+    assert.deepEqual([r.precio, r.origen, r.semana], [9001, 'semana', S.semana]); // 18.001 ÷ 2 = 9.000,5 → 9.001
+    assert.equal((await q('libras', 'kg')).body.data.precio, 18001);
+    assert.equal((await q('mayorista', 'kg')).body.data.precio, 16000);
+    assert.equal((await q('mayorista', 'libras')).body.data.precio, 8000);
+    // El producto de otro usuario no se usa
+    assert.equal((await llamar('GET', `/ventas/precio-sugerido?fecha=${LUNES}&tipoVenta=libras&unidad=kg&productoId=${productoId}`, undefined, otro)).body.data.precio, null);
+  });
+
+  test('GET /ventas trae kg de cada venta (libras ÷ 2) y su estado de cobro', async () => {
+    await llamar('POST', '/ventas', { fecha: LUNES, tipoVenta: 'libras', clienteId, cantidad: 15, unidad: 'libras', precioUnitario: 9000, productoId });
+    await llamar('POST', '/ventas', { fecha: LUNES, tipoVenta: 'mayorista', clienteId, cantidad: 10, unidad: 'kg', precioUnitario: 16000, productoId, fiada: true });
+    const ventas = (await llamar('GET', `/ventas?desde=${diaIso(VIERNES)}&hasta=${JUEVES}T23:59:59.999Z`)).body.data;
+    assert.equal(ventas.find(v => v.unidad === 'libras').kg, 7.5);
+    const fiada = ventas.find(v => v.fiada);
+    assert.deepEqual([fiada.kg, fiada.saldo, fiada.pagada], [10, 160000, false]);
+  });
+
+  test('GET /abonos/venta/:id: la venta con lo abonado y lo que falta (del servidor) y sus abonos', async () => {
+    const fiada = (await llamar('GET', '/ventas')).body.data.find(v => v.fiada);
+    await llamar('POST', '/abonos', { ventaId: fiada._id, fecha: MARTES, valor: 60000, nota: 'efectivo' });
+    let r = (await llamar('GET', `/abonos/venta/${fiada._id}`)).body.data;
+    assert.deepEqual([r.venta.total, r.venta.abonado, r.venta.saldo, r.venta.pagada, r.venta.cliente], [160000, 60000, 100000, false, 'Cliente Panel']);
+    assert.equal(r.abonos.length, 1);
+    await llamar('POST', '/abonos', { ventaId: fiada._id, fecha: MARTES, valor: 100000 });
+    r = (await llamar('GET', `/abonos/venta/${fiada._id}`)).body.data;
+    assert.deepEqual([r.venta.saldo, r.venta.pagada], [0, true]);
+    // Otro usuario no la ve; una venta pagada (no fiada) no tiene abonos
+    assert.equal((await llamar('GET', `/abonos/venta/${fiada._id}`, undefined, otro)).status, 404);
+    const pagada = (await llamar('GET', '/ventas')).body.data.find(v => !v.fiada);
+    assert.equal((await llamar('GET', `/abonos/venta/${pagada._id}`)).status, 400);
+    assert.equal((await llamar('GET', '/abonos/venta/no-es-id')).status, 404);
+  });
+});
