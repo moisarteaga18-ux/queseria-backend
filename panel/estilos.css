@@ -227,3 +227,7 @@ select.entrada { appearance: auto; }
 .tabla tr.marca-elegida td { background: #183d25 !important; }
 .tabla tr.marca-elegida td:first-child { box-shadow: inset 3px 0 0 var(--oro); }
 .tabla-corta .tabla-caja { max-height: 320px; }
+.fila-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 12px; }
+.zona-peligro { margin-top: 18px; padding-top: 14px; border-top: 1px dashed rgba(255, 82, 99, .4); display: flex; justify-content: flex-end; }
+.texto-grande { font-size: 18px; font-weight: 700 !important; }
+h3.subtitulo { font-size: 15px; margin: 16px 0 6px; }

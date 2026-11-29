@@ -335,3 +335,54 @@ describe('Panel web (Parte 28): producción, ventas, abonos y precio sugerido', 
     assert.equal((await llamar('GET', '/abonos/venta/no-es-id')).status, 404);
   });
 });
+
+describe('Panel web (Parte 29): adelantos y descuentos por semana', () => {
+  let entorno, token, otro, ganaderoId;
+  const llamar = (m, r, c, t = token) => entorno.api(m, r, c, t);
+  const MIERCOLES = diaIso(VIERNES, 5);
+
+  before(async () => {
+    entorno = await iniciar();
+    token = await entorno.crearUsuario('prueba_panel_desc');
+    otro = await entorno.crearUsuario('prueba_panel_desc_2');
+    ganaderoId = (await llamar('POST', '/ganaderos', { nombre: 'Ganadero Descuento' })).body.data._id;
+  });
+  after(async () => { await entorno.cerrar(); });
+
+  test('por semana: hoy si cae en ella; semana futura → su viernes; semana pasada → su jueves (la regla de la app)', async () => {
+    const dentro = (await llamar('POST', '/descuentos', { ganaderoId, tipo: 'adelanto', valor: 50000, semana: S.semana, anio: S.anio, hoy: MIERCOLES })).body.data;
+    assert.equal(F(dentro.fecha), MIERCOLES);
+    const futura = (await llamar('POST', '/descuentos', { ganaderoId, tipo: 'prestamo', valor: 20000, semana: hoy.semana, anio: hoy.anio, hoy: MIERCOLES })).body.data;
+    assert.equal(F(futura.fecha), diaIso(VIERNES, 7));
+    const pasada = (await llamar('POST', '/descuentos', { ganaderoId, tipo: 'otro', valor: 1000, semana: S.semana, anio: S.anio, hoy: diaIso(VIERNES, 9) })).body.data;
+    assert.equal(F(pasada.fecha), JUEVES);
+    assert.equal((await llamar('POST', '/descuentos', { ganaderoId, tipo: 'otro', valor: 1, semana: 60, anio: 2026 })).status, 400);
+    // Con fecha, como siempre (la app no cambia)
+    assert.equal(F((await llamar('POST', '/descuentos', { ganaderoId, tipo: 'otro', valor: 1, fecha: LUNES })).body.data.fecha), LUNES);
+  });
+
+  test('?detalle=true: nombre, valor que descuenta (leche rechazada al precio de su semana) y si la semana está pagada', async () => {
+    await llamar('POST', '/descuentos', { ganaderoId, tipo: 'leche_rechazada', litros: 12, semana: S.semana, anio: S.anio, hoy: MIERCOLES });
+    let lista = (await llamar('GET', `/descuentos?semana=${S.semana}&anio=${S.anio}&detalle=true`)).body.data;
+    const rechazada = () => lista.find(d => d.tipo === 'leche_rechazada');
+    assert.equal(rechazada().valorDescuento, null); // sin precio del litro
+    assert.equal(lista.find(d => d.tipo === 'adelanto').valorDescuento, 50000);
+    assert.equal(lista[0].nombreGanadero, 'Ganadero Descuento');
+    await llamar('PUT', '/precios/semana', { semana: S.semana, anio: S.anio, precioLitro: 1700 });
+    lista = (await llamar('GET', `/descuentos?semana=${S.semana}&anio=${S.anio}&detalle=true`)).body.data;
+    assert.equal(rechazada().valorDescuento, 20400); // 12 L × $ 1.700
+    assert.equal(rechazada().liquidacionPagada, null);
+    // El mismo valor que resta la liquidación
+    await llamar('POST', '/leche', { fecha: LUNES, litros: 100, ganaderoId });
+    const liq = (await llamar('POST', '/liquidaciones', { ganaderoId, semana: S.semana, anio: S.anio })).body.data;
+    assert.equal(liq.descuentos.find(d => d.tipo === 'leche_rechazada').valor, 20400);
+    await llamar('PUT', `/liquidaciones/${liq._id}/pagar`, { formaPago: 'efectivo' });
+    lista = (await llamar('GET', `/descuentos?semana=${S.semana}&anio=${S.anio}&detalle=true`)).body.data;
+    assert.equal(rechazada().liquidacionPagada, liq.numero);
+    // Sin ?detalle la respuesta es la de siempre; otro usuario no ve nada
+    assert.equal((await llamar('GET', `/descuentos?semana=${S.semana}&anio=${S.anio}`)).body.data[0].valorDescuento, undefined);
+    assert.equal((await llamar('GET', `/descuentos?semana=${S.semana}&anio=${S.anio}&detalle=true`, undefined, otro)).body.data.length, 0);
+  });
+});
+
+const F = (f) => String(f).slice(0, 10);

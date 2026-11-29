@@ -152,7 +152,7 @@ export function avisoDeshacer(mensaje, papeleraId, alDeshacer, deshacer = null) 
  * ayuda, min, max, obligatorio }]. [guardar](valores, ventana) devuelve true para cerrar (false = sigue abierto).
  * [alBorrar]: botón rojo "Borrar este registro" arriba. [extra]: elemento adicional bajo los campos.
  */
-export function formulario({ titulo, subtitulo, campos, textoGuardar = 'Guardar', guardar, alBorrar, extra, alCambiar }) {
+export function formulario({ titulo, subtitulo, campos, textoGuardar = 'Guardar', guardar, alBorrar, textoBorrar = 'Borrar este registro', extra, alCambiar }) {
   const entradas = {};
   const errores = {};
   const filas = campos.map(c => {
@@ -189,7 +189,7 @@ export function formulario({ titulo, subtitulo, campos, textoGuardar = 'Guardar'
     el('div', { class: 'titulo-dialogo' }, el('h2', {}, titulo), subtitulo ? el('p', { class: 'ayuda' }, subtitulo) : null),
     alBorrar ? el('button', { type: 'button', class: 'boton peligro-borde borrar-arriba', onclick: async () => {
       if (await alBorrar(d)) d.close();
-    } }, 'Borrar este registro') : null,
+    } }, textoBorrar) : null,
     filas, extra || null, errorGeneral,
     el('div', { class: 'botones' },
       el('button', { type: 'button', class: 'boton secundario', onclick: () => d.close() }, 'Cancelar'),

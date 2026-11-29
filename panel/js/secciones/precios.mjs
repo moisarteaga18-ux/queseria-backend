@@ -22,7 +22,7 @@ export default {
 
     const tabla = crearTabla(zonaTabla, {
       columnas: [
-        { titulo: 'Semana', tipo: 'numero', valor: p => p.semana, texto: p => `Semana ${p.semana}`, ancho: 100, excel: { tipo: 'numero', valor: p => p.semana } },
+        { titulo: 'Semana', valor: p => `Semana ${p.semana}`, ancho: 100 },
         { titulo: 'Desde', tipo: 'fecha', valor: p => p.fechaInicio, ancho: 110 },
         { titulo: 'Hasta', tipo: 'fecha', valor: p => p.fechaFin, ancho: 110 },
         { titulo: 'Minorista kg', tipo: 'moneda', valor: p => p.precioPorKg, ancho: 110 },
